@@ -1,7 +1,7 @@
 import { getAPIBaseUrl, isWebAppPlatform } from '@/services/environment';
 import { AppService } from '@/types/system';
 import { getUserID } from '@/utils/access';
-import { fetchWithAuth } from '@/utils/fetch';
+import { fetchWithOptionalAuth } from '@/utils/fetch';
 import {
   tauriUpload,
   tauriDownload,
@@ -10,14 +10,26 @@ import {
   ProgressHandler,
   ProgressPayload,
 } from '@/utils/transfer';
+import { useSettingsStore } from '@/store/settingsStore';
 
-const API_ENDPOINTS = {
-  upload: getAPIBaseUrl() + '/storage/upload',
-  download: getAPIBaseUrl() + '/storage/download',
-  delete: getAPIBaseUrl() + '/storage/delete',
-  stats: getAPIBaseUrl() + '/storage/stats',
-  list: getAPIBaseUrl() + '/storage/list',
-  purge: getAPIBaseUrl() + '/storage/purge',
+const getStorageEndpoints = () => {
+  const customUrl = useSettingsStore.getState().settings.customSyncServerUrl;
+  const base = customUrl ? customUrl.replace(/\/+$/, '') + '/api' : getAPIBaseUrl();
+  return {
+    upload: base + '/storage/upload',
+    download: base + '/storage/download',
+    delete: base + '/storage/delete',
+    stats: base + '/storage/stats',
+    list: base + '/storage/list',
+    purge: base + '/storage/purge',
+  };
+};
+
+const isCustomServer = () => !!useSettingsStore.getState().settings.customSyncServerUrl;
+
+// Use fetchWithAuth for Supabase, plain fetch for custom server
+const fetchForStorage = (url: string, options: RequestInit) => {
+  return fetchWithOptionalAuth(url, options, !isCustomServer());
 };
 
 export const createProgressHandler = (
@@ -47,7 +59,8 @@ export const uploadFile = async (
   temp = false,
 ) => {
   try {
-    const response = await fetchWithAuth(API_ENDPOINTS.upload, {
+    const endpoints = getStorageEndpoints();
+    const response = await fetchForStorage(endpoints.upload, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -79,13 +92,15 @@ export const uploadFile = async (
 
 export const batchGetDownloadUrls = async (files: { lfp: string; cfp: string }[]) => {
   try {
-    const userId = await getUserID();
+    const custom = isCustomServer();
+    const userId = custom ? 'local' : await getUserID();
     if (!userId) {
       throw new Error('Not authenticated');
     }
     const filePaths = files.map((file) => file.cfp);
     const fileKeys = filePaths.map((path) => `${userId}/${path}`);
-    const response = await fetchWithAuth(`${API_ENDPOINTS.download}`, {
+    const endpoints = getStorageEndpoints();
+    const response = await fetchForStorage(`${endpoints.download}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -132,13 +147,15 @@ export const downloadFile = async ({
   try {
     let downloadUrl = url;
     if (!downloadUrl) {
-      const userId = await getUserID();
+      const custom = isCustomServer();
+      const userId = custom ? 'local' : await getUserID();
       if (!userId) {
         throw new Error('Not authenticated');
       }
       const fileKey = `${userId}/${cfp}`;
-      const response = await fetchWithAuth(
-        `${API_ENDPOINTS.download}?fileKey=${encodeURIComponent(fileKey)}`,
+      const endpoints = getStorageEndpoints();
+      const response = await fetchForStorage(
+        `${endpoints.download}?fileKey=${encodeURIComponent(fileKey)}`,
         {
           method: 'GET',
         },
@@ -179,13 +196,15 @@ export const downloadFile = async ({
 
 export const deleteFile = async (filePath: string) => {
   try {
-    const userId = await getUserID();
+    const custom = isCustomServer();
+    const userId = custom ? 'local' : await getUserID();
     if (!userId) {
       throw new Error('Not authenticated');
     }
 
     const fileKey = `${userId}/${filePath}`;
-    await fetchWithAuth(`${API_ENDPOINTS.delete}?fileKey=${encodeURIComponent(fileKey)}`, {
+    const endpoints = getStorageEndpoints();
+    await fetchForStorage(`${endpoints.delete}?fileKey=${encodeURIComponent(fileKey)}`, {
       method: 'DELETE',
     });
   } catch (error) {
@@ -209,7 +228,8 @@ export interface StorageStats {
 
 export const getStorageStats = async (): Promise<StorageStats> => {
   try {
-    const response = await fetchWithAuth(API_ENDPOINTS.stats, {
+    const endpoints = getStorageEndpoints();
+    const response = await fetchForStorage(endpoints.stats, {
       method: 'GET',
     });
 
@@ -256,11 +276,12 @@ export const listFiles = async (params?: ListFilesParams): Promise<ListFilesResp
     if (params?.bookHash) queryParams.set('bookHash', params.bookHash);
     if (params?.search) queryParams.set('search', params.search);
 
+    const endpoints = getStorageEndpoints();
     const url = queryParams.toString()
-      ? `${API_ENDPOINTS.list}?${queryParams.toString()}`
-      : API_ENDPOINTS.list;
+      ? `${endpoints.list}?${queryParams.toString()}`
+      : endpoints.list;
 
-    const response = await fetchWithAuth(url, {
+    const response = await fetchForStorage(url, {
       method: 'GET',
     });
 
@@ -288,14 +309,16 @@ export const purgeFiles = async (
     if (isFileKeys) {
       fileKeys = filePathsOrKeys;
     } else {
-      const userId = await getUserID();
+      const custom = isCustomServer();
+      const userId = custom ? 'local' : await getUserID();
       if (!userId) {
         throw new Error('Not authenticated');
       }
       fileKeys = filePathsOrKeys.map((path) => `${userId}/${path}`);
     }
 
-    const response = await fetchWithAuth(API_ENDPOINTS.purge, {
+    const endpoints = getStorageEndpoints();
+    const response = await fetchForStorage(endpoints.purge, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',

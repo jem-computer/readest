@@ -3,8 +3,6 @@ import { getAPIBaseUrl } from '@/services/environment';
 import { getAccessToken } from '@/utils/access';
 import { fetchWithTimeout } from '@/utils/fetch';
 
-const SYNC_API_ENDPOINT = getAPIBaseUrl() + '/sync';
-
 export type SyncType = 'books' | 'configs' | 'notes';
 export type SyncOp = 'push' | 'pull' | 'both';
 
@@ -27,6 +25,30 @@ export interface SyncData {
 }
 
 export class SyncClient {
+  private baseUrl: string;
+  private useAuth: boolean;
+
+  constructor(customServerUrl?: string) {
+    if (customServerUrl) {
+      // Strip trailing slash
+      this.baseUrl = customServerUrl.replace(/\/+$/, '') + '/api/sync';
+      this.useAuth = false;
+    } else {
+      this.baseUrl = getAPIBaseUrl() + '/sync';
+      this.useAuth = true;
+    }
+  }
+
+  private async getHeaders(): Promise<Record<string, string>> {
+    const headers: Record<string, string> = {};
+    if (this.useAuth) {
+      const token = await getAccessToken();
+      if (!token) throw new Error('Not authenticated');
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
   /**
    * Pull incremental changes since a given timestamp (in ms).
    * Returns updated or deleted records since that time.
@@ -37,16 +59,13 @@ export class SyncClient {
     book?: string,
     metaHash?: string,
   ): Promise<SyncResult> {
-    const token = await getAccessToken();
-    if (!token) throw new Error('Not authenticated');
+    const headers = await this.getHeaders();
 
-    const url = `${SYNC_API_ENDPOINT}?since=${encodeURIComponent(since)}&type=${type ?? ''}&book=${book ?? ''}&meta_hash=${metaHash ?? ''}`;
+    const url = `${this.baseUrl}?since=${encodeURIComponent(since)}&type=${type ?? ''}&book=${book ?? ''}&meta_hash=${metaHash ?? ''}`;
     const res = await fetchWithTimeout(
       url,
       {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
       },
       8000,
     );
@@ -64,16 +83,15 @@ export class SyncClient {
    * Uses last-writer-wins logic as implemented on the server side.
    */
   async pushChanges(payload: SyncData): Promise<SyncResult> {
-    const token = await getAccessToken();
-    if (!token) throw new Error('Not authenticated');
+    const headers = await this.getHeaders();
 
     const res = await fetchWithTimeout(
-      SYNC_API_ENDPOINT,
+      this.baseUrl,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          ...headers,
         },
         body: JSON.stringify(payload),
       },

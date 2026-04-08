@@ -144,7 +144,11 @@ export function useSync(bookKey?: string) {
     } catch (err: unknown) {
       console.error(err);
       if (err instanceof Error) {
-        if (err.message.includes('Not authenticated') && settings.keepLogin) {
+        if (
+          err.message.includes('Not authenticated') &&
+          settings.keepLogin &&
+          !settings.customSyncServerUrl
+        ) {
           settings.keepLogin = false;
           setSettings(settings);
           navigateToLogin(router);

@@ -3,7 +3,19 @@
 import { createContext, useState, useContext, ReactNode, useEffect } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '@/utils/supabase';
+import { useSettingsStore } from '@/store/settingsStore';
 import posthog from 'posthog-js';
+
+// Synthetic user for custom sync server mode (no Supabase auth needed)
+const LOCAL_SYNC_USER: User = {
+  id: 'local',
+  aud: 'local',
+  role: 'local',
+  email: 'local@localhost',
+  app_metadata: {},
+  user_metadata: {},
+  created_at: '',
+};
 
 interface AuthContextType {
   token: string | null;
@@ -97,8 +109,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch {}
   };
 
+  // When a custom sync server is configured, provide a synthetic local user
+  // so all sync hooks' `if (!user) return` guards pass without Supabase auth.
+  const customSyncServerUrl = useSettingsStore((s) => s.settings.customSyncServerUrl);
+  const effectiveUser = customSyncServerUrl ? (user ?? LOCAL_SYNC_USER) : user;
+  const effectiveToken = customSyncServerUrl ? (token ?? 'local') : token;
+
   return (
-    <AuthContext.Provider value={{ token, user, login, logout, refresh }}>
+    <AuthContext.Provider
+      value={{ token: effectiveToken, user: effectiveUser, login, logout, refresh }}
+    >
       {children}
     </AuthContext.Provider>
   );

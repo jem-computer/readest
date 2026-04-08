@@ -30,3 +30,24 @@ export const fetchWithAuth = async (url: string, options: RequestInit) => {
 
   return response;
 };
+
+/**
+ * Fetch with optional auth — skips token when requireAuth is false (custom sync server).
+ */
+export const fetchWithOptionalAuth = async (
+  url: string,
+  options: RequestInit,
+  requireAuth: boolean,
+) => {
+  if (requireAuth) {
+    return fetchWithAuth(url, options);
+  }
+
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const errorData = await response.json();
+    console.error('Error:', errorData.error || response.statusText);
+    throw new Error(errorData.error || 'Request failed');
+  }
+  return response;
+};

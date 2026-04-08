@@ -81,6 +81,8 @@ export interface SystemSettings {
   version: number;
   localBooksDir: string;
   customRootDir?: string;
+  // Custom sync server URL (e.g. http://100.x.x.x:8787) — bypasses Supabase auth
+  customSyncServerUrl?: string;
 
   keepLogin: boolean;
   autoUpload: boolean;

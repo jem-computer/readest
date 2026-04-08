@@ -10,6 +10,7 @@ import { invoke, PermissionState } from '@tauri-apps/api/core';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import { DOWNLOAD_READEST_URL } from '@/services/constants';
 import { setBackupDialogVisible } from '@/app/library/components/BackupWindow';
+import { setCustomSyncServerDialogVisible } from '@/app/library/components/CustomSyncServerWindow';
 import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
@@ -189,6 +190,11 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const handleBackupRestore = () => {
     setIsDropdownOpen?.(false);
     setBackupDialogVisible(true);
+  };
+
+  const handleCustomSyncServer = () => {
+    setIsDropdownOpen?.(false);
+    setCustomSyncServerDialogVisible(true);
   };
 
   const handleRefreshMetadata = async () => {
@@ -419,6 +425,11 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
             <MenuItem label={_('Change Data Location')} onClick={handleSetRootDir} />
           )}
           <MenuItem label={_('Backup & Restore')} onClick={handleBackupRestore} />
+          <MenuItem
+            label={_('Custom Sync Server')}
+            description={settings.customSyncServerUrl ? settings.customSyncServerUrl : ''}
+            onClick={handleCustomSyncServer}
+          />
           <MenuItem
             label={_('Refresh Metadata')}
             description={refreshMetadataProgress}
