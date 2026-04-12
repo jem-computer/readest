@@ -149,8 +149,8 @@ export const useProgressSync = (bookKey: string) => {
       } else {
         setConfig(bookKey, { ...filteredSyncedConfig, ...config });
       }
-      if (remoteCFILocation && configCFI) {
-        if (CFI.compare(configCFI, remoteCFILocation) < 0) {
+      if (remoteCFILocation) {
+        if (!configCFI || CFI.compare(configCFI, remoteCFILocation) < 0) {
           if (view) {
             view.goTo(remoteCFILocation);
             setHoveredBookKey(null);

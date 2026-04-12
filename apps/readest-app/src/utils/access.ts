@@ -12,13 +12,25 @@ interface Token {
   [key: string]: string | number;
 }
 
+// `jwtDecode` throws on any non-JWT string. When a custom sync server is
+// configured, AuthContext hands out a synthetic 'local' token that isn't a
+// real JWT, so every decoder here must fall back to an empty payload rather
+// than crash call sites like useQuotaStats.
+const safeDecode = (token: string): Partial<Token> => {
+  try {
+    return jwtDecode<Token>(token) || {};
+  } catch {
+    return {};
+  }
+};
+
 export const getSubscriptionPlan = (token: string): UserPlan => {
-  const data = jwtDecode<Token>(token) || {};
+  const data = safeDecode(token);
   return data['plan'] || 'free';
 };
 
 export const getUserProfilePlan = (token: string): UserPlan => {
-  const data = jwtDecode<Token>(token) || {};
+  const data = safeDecode(token);
   let plan = data['plan'] || 'free';
   if (plan === 'free') {
     const purchasedQuota = data['storage_purchased_bytes'] || 0;
@@ -32,7 +44,7 @@ export const getUserProfilePlan = (token: string): UserPlan => {
 export const STORAGE_QUOTA_GRACE_BYTES = 10 * 1024 * 1024; // 10 MB grace
 
 export const getStoragePlanData = (token: string) => {
-  const data = jwtDecode<Token>(token) || {};
+  const data = safeDecode(token);
   const plan = data['plan'] || 'free';
   const usage = data['storage_usage_bytes'] || 0;
   const purchasedQuota = data['storage_purchased_bytes'] || 0;
@@ -55,7 +67,7 @@ export const getTranslationQuota = (plan: UserPlan): number => {
 };
 
 export const getTranslationPlanData = (token: string) => {
-  const data = jwtDecode<Token>(token) || {};
+  const data = safeDecode(token);
   const plan: UserPlan = data['plan'] || 'free';
   const usage = getDailyUsage() || 0;
   const quota = getTranslationQuota(plan);
@@ -68,7 +80,7 @@ export const getTranslationPlanData = (token: string) => {
 };
 
 export const getDailyTranslationPlanData = (token: string) => {
-  const data = jwtDecode<Token>(token) || {};
+  const data = safeDecode(token);
   const plan = data['plan'] || 'free';
   const quota = getTranslationQuota(plan);
 
