@@ -128,17 +128,23 @@ export const useProgressSync = (bookKey: string) => {
       const bookData = getBookData(bookKey);
       const view = getView(bookKey);
       if (xpointer && view && bookData && bookData.bookDoc) {
-        const pContents = view.renderer.getContents();
-        const pIdx = view.renderer.primaryIndex;
-        const content = pContents.find((x) => x.index === pIdx) ?? pContents[0];
-        const candidateCFI = await getCFIFromXPointer(
-          xpointer,
-          content?.doc,
-          content?.index,
-          bookData.bookDoc,
-        );
-        if (!remoteCFILocation || CFI.compare(remoteCFILocation, candidateCFI) < 0) {
-          remoteCFILocation = candidateCFI;
+        try {
+          const pContents = view.renderer.getContents();
+          const pIdx = view.renderer.primaryIndex;
+          const content = pContents.find((x) => x.index === pIdx) ?? pContents[0];
+          const candidateCFI = await getCFIFromXPointer(
+            xpointer,
+            content?.doc,
+            content?.index,
+            bookData.bookDoc,
+          );
+          if (!remoteCFILocation || CFI.compare(remoteCFILocation, candidateCFI) < 0) {
+            remoteCFILocation = candidateCFI;
+          }
+        } catch {
+          // XPointer conversion can fail when the book's DOM structure doesn't
+          // match (e.g. different EPUB renditions). Fall through and use
+          // syncedConfig.location (CFI) directly if available.
         }
       }
       const filteredSyncedConfig = Object.fromEntries(
